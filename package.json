@@ -1,0 +1,9 @@
+{
+  "name": "csv-quickchart",
+  "version": "1.0.0",
+  "description": "CSVをペーストするだけで棒グラフ・折れ線を生成。PNGダウンロード対応、API不要。",
+  "scripts": {
+    "dev": "npx serve public",
+    "start": "npx serve public"
+  }
+}

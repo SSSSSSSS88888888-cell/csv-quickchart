@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#F5F5F4">
+<title>CSVクイックグラフ - 貼り付け→可視化</title>
+<meta name="description" content="CSVをペーストするだけで棒グラフ・折れ線を生成。PNGダウンロード対応、API不要。">
+<meta property="og:title" content="CSVクイックグラフ">
+<meta property="og:description" content="CSVをペーストするだけで棒グラフ・折れ線を生成。PNGダウンロード対応、API不要。">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#F5F5F4; --surface:#FFFFFF; --surface-2:#EFEEEC; --surface-3:#E7E5E4;
+  --border:#D6D3D1; --border-strong:#A8A29E;
+  --text:#0A0A0A; --text-2:#262626; --dim:#57534E; --dim-2:#78716C;
+  --success:#047857; --danger:#B91C1C; --warning:#B45309;
+  --radius-sm:4px; --radius:6px; --radius-lg:10px;
+  --duration:160ms; --ease:cubic-bezier(0.2,0,0,1);
+  --font-sans:"Inter","Noto Sans JP",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --font-num:"JetBrains Mono","Inter",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --tap:48px;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+html,body{background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-0.005em;overscroll-behavior-y:none}
+body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding-top:var(--safe-top);padding-bottom:var(--safe-bottom)}
+button{font-family:inherit;font-size:inherit;cursor:pointer;background:none;border:none;color:inherit}
+input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+.tnum{font-variant-numeric:tabular-nums}
+.app{flex:1;display:flex;flex-direction:column;max-width:680px;width:100%;margin:0 auto;padding:clamp(12px,4vw,20px) clamp(16px,5vw,28px) 64px}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:4px 0 clamp(20px,5vw,32px)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:13px;letter-spacing:-0.01em}
+.brand-mark{width:28px;height:28px;border-radius:var(--radius-sm);background:var(--text);color:var(--bg);display:grid;place-items:center;font-size:13px;font-weight:700;font-family:var(--font-num);letter-spacing:-0.02em}
+.brand-meta{font-family:var(--font-mono);font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:0.06em;margin-left:2px}
+.icon-btn{width:var(--tap);height:var(--tap);display:grid;place-items:center;border-radius:var(--radius);color:var(--dim);transition:background var(--duration) var(--ease),color var(--duration) var(--ease);-webkit-tap-highlight-color:transparent}
+.icon-btn:hover{background:var(--surface-2);color:var(--text)}
+.icon-btn:active{background:var(--surface-3)}
+.icon-btn svg{width:18px;height:18px}
+.hero{margin-bottom:clamp(24px,6vw,32px)}
+.hero-eyebrow{font-family:var(--font-mono);font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:0.12em;color:var(--dim);margin-bottom:12px;display:inline-flex;align-items:center;gap:8px}
+.hero-eyebrow::before{content:"";width:18px;height:1px;background:var(--border-strong)}
+.hero h1{font-size:clamp(26px,6.5vw,32px);font-weight:800;letter-spacing:-0.035em;line-height:1.1;margin-bottom:10px}
+.hero p{font-size:clamp(13px,3.6vw,14px);color:var(--dim);max-width:48ch;line-height:1.6}
+.field{margin-bottom:18px}
+.field-label{display:flex;align-items:baseline;justify-content:space-between;font-family:var(--font-mono);font-size:11px;font-weight:500;color:var(--dim);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.08em}
+.field-hint{font-family:var(--font-mono);font-size:11px;color:var(--dim-2);margin-top:8px}
+.input-wrap{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);transition:border-color var(--duration) var(--ease)}
+.input-wrap:focus-within{border-color:var(--text)}
+.input-wrap input,.input-wrap select{width:100%;height:var(--tap);padding:0 14px;border:none;background:transparent;outline:none;font-size:15px;font-weight:500;font-family:var(--font-sans);letter-spacing:-0.01em}
+.input-wrap.num input{font-family:var(--font-num);font-variant-numeric:tabular-nums;font-weight:600;font-size:16px}
+.textarea{width:100%;min-height:160px;padding:14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);font-family:var(--font-mono);font-size:13px;line-height:1.55;outline:none;resize:vertical;transition:border-color var(--duration) var(--ease)}
+.textarea:focus{border-color:var(--text)}
+.btn{width:100%;min-height:52px;padding:0 20px;border-radius:var(--radius);font-size:15px;font-weight:600;letter-spacing:-0.01em;display:inline-flex;align-items:center;justify-content:center;gap:10px;transition:background var(--duration) var(--ease),border-color var(--duration) var(--ease),color var(--duration) var(--ease),transform 80ms var(--ease);user-select:none;-webkit-tap-highlight-color:transparent;font-family:var(--font-sans)}
+.btn:active{transform:scale(0.985)}
+.btn:disabled{opacity:0.5;cursor:not-allowed;transform:none}
+.btn-primary{background:var(--text);color:var(--bg)}
+.btn-primary:hover{background:var(--text-2)}
+.btn-secondary{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.btn-secondary:hover{background:var(--surface-2);border-color:var(--border-strong)}
+.btn-ghost{background:transparent;color:var(--dim);min-height:40px;font-size:13px}
+.btn-ghost:hover{color:var(--text);background:var(--surface-2)}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn-row-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:clamp(20px,5vw,28px);margin-bottom:16px}
+.card.accent{position:relative;overflow:hidden}
+.card.accent::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:var(--text);opacity:0.3}
+.card-label{font-family:var(--font-mono);font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:0.14em;color:var(--dim);margin-bottom:14px}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.stats-grid.col3{grid-template-columns:repeat(3,1fr)}
+.stats-grid.col4{grid-template-columns:repeat(4,1fr)}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px}
+.stat-label{font-family:var(--font-mono);font-size:10px;color:var(--dim);margin-bottom:4px;font-weight:500;text-transform:uppercase;letter-spacing:0.08em}
+.stat-val{font-family:var(--font-num);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-0.03em;color:var(--text)}
+.stat-val.success{color:var(--success)}
+.stat-val.danger{color:var(--danger)}
+.stat-val.warning{color:var(--warning)}
+.section-title{font-family:var(--font-mono);font-size:11px;font-weight:500;color:var(--dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:10px;padding-top:8px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--text);color:var(--bg);padding:10px 18px;border-radius:var(--radius);font-size:13px;font-weight:500;opacity:0;pointer-events:none;transition:opacity var(--duration) var(--ease),transform var(--duration) var(--ease);z-index:100;font-family:var(--font-sans)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.footer{margin-top:auto;padding-top:24px;font-family:var(--font-mono);font-size:11px;color:var(--dim-2);text-align:center;letter-spacing:0.06em}
+.footer a{color:var(--dim);text-decoration:none;border-bottom:1px solid var(--border)}
+.footer a:hover{color:var(--text);border-color:var(--text)}
+.share-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}
+
+</style>
+</head>
+<body>
+<div class="app">
+<div class="topbar">
+<div class="brand">
+<div class="brand-mark">図</div>
+<div>CSVグラフ<div class="brand-meta">CSV / CHART</div></div>
+</div>
+<a href="https://otsu-dev-portal.vercel.app" class="icon-btn" title="ポータルへ" aria-label="ポータル">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+</a>
+</div>
+<div class="hero">
+<div class="hero-eyebrow">DATA / QUICK VISUALIZATION</div>
+<h1>CSVを<br>3秒でグラフに</h1>
+<p>1行目をヘッダーとして自動認識。最大10系列、500行までブラウザ内で描画します。</p>
+</div>
+
+<div class="field">
+<div class="field-label"><span>CSVデータ</span><span class="req">1行目=ヘッダー</span></div>
+<textarea id="csv" class="textarea" placeholder="月,売上&#10;1月,120&#10;2月,180&#10;3月,150&#10;4月,210&#10;5月,260"></textarea>
+<div class="field-hint">カンマ区切り、最大10列、500行まで</div>
+</div>
+<div class="btn-row" style="margin-bottom:14px">
+<button class="btn btn-secondary" id="bar" aria-pressed="true">棒グラフ</button>
+<button class="btn btn-secondary" id="line">折れ線</button>
+</div>
+<div class="card accent" id="chartWrap" style="padding:16px">
+<canvas id="chart" style="width:100%;height:auto;display:block"></canvas>
+<div id="legend" style="display:flex;flex-wrap:wrap;gap:14px;margin-top:14px;font-family:var(--font-mono);font-size:11px;color:var(--dim);letter-spacing:0.04em"></div>
+</div>
+<div class="stats-grid col3" style="margin-top:14px">
+<div class="stat"><div class="stat-label">行数</div><div class="stat-val" id="rows">—</div></div>
+<div class="stat"><div class="stat-label">系列</div><div class="stat-val" id="series">—</div></div>
+<div class="stat"><div class="stat-label">最大値</div><div class="stat-val" id="max">—</div></div>
+</div>
+<div class="share-row" style="margin-top:12px">
+<button class="btn btn-secondary" id="dl">PNGで保存</button>
+<button class="btn btn-secondary" id="sample">サンプル読込</button>
+</div>
+
+<div class="footer">乙＠開発 / otsu_dev — 100本Webアプリチャレンジ #95</div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);
+const $$=s=>document.querySelectorAll(s);
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(window._tt);window._tt=setTimeout(()=>t.classList.remove('show'),1800)}
+async function copyText(text){try{await navigator.clipboard.writeText(text);toast('コピーしました');}catch(e){toast('コピーに失敗しました');}}
+function shareX(text,url){const u='https://twitter.com/intent/tweet?text='+encodeURIComponent(text)+(url?'&url='+encodeURIComponent(url):'');window.open(u,'_blank','noopener');}
+
+const COLORS=['#0A0A0A','#57534E','#A8A29E','#B45309','#047857','#B91C1C','#78716C','#262626','#D6D3D1','#0a0a0a'];
+let kind='bar';
+function parse(text){
+  const lines=text.trim().split(/\r?\n/).filter(l=>l.trim()).slice(0,501);
+  if(lines.length<2) return null;
+  const head=lines[0].split(',').map(s=>s.trim()).slice(0,10);
+  const rows=[];
+  for(let i=1;i<lines.length;i++){
+    const cells=lines[i].split(',').map(s=>s.trim()).slice(0,10);
+    rows.push(cells);
+  }
+  return {head, rows};
+}
+function draw(){
+  const data = parse($('#csv').value);
+  const c=$('#chart');const ctx=c.getContext('2d');
+  const W=c.width=c.clientWidth*devicePixelRatio;
+  const H=c.height=Math.max(280,c.clientWidth*0.55)*devicePixelRatio;
+  ctx.scale(1,1);
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#FFFFFF';ctx.fillRect(0,0,W,H);
+  if(!data){$('#rows').textContent='—';$('#series').textContent='—';$('#max').textContent='—';$('#legend').innerHTML='';return;}
+  const {head,rows}=data;
+  const labels=rows.map(r=>r[0]);
+  const seriesNames=head.slice(1);
+  const series=seriesNames.map((_,si)=>rows.map(r=>parseFloat(r[si+1])||0));
+  const allVals=series.flat();
+  const max=Math.max(...allVals,1);
+  $('#rows').textContent=rows.length;
+  $('#series').textContent=seriesNames.length;
+  $('#max').textContent=max.toLocaleString();
+  const padL=44*devicePixelRatio,padR=20*devicePixelRatio,padT=20*devicePixelRatio,padB=40*devicePixelRatio;
+  const pw=W-padL-padR, ph=H-padT-padB;
+  ctx.strokeStyle='#D6D3D1';ctx.lineWidth=devicePixelRatio;
+  ctx.beginPath();ctx.moveTo(padL,padT);ctx.lineTo(padL,padT+ph);ctx.lineTo(padL+pw,padT+ph);ctx.stroke();
+  ctx.font=`${10*devicePixelRatio}px JetBrains Mono`;ctx.fillStyle='#78716C';ctx.textAlign='right';ctx.textBaseline='middle';
+  for(let i=0;i<=4;i++){
+    const v=max*(1-i/4);
+    const y=padT+ph*i/4;
+    ctx.fillText(Math.round(v).toLocaleString(),padL-6*devicePixelRatio,y);
+    if(i>0){ctx.strokeStyle='#EFEEEC';ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(padL+pw,y);ctx.stroke();}
+  }
+  ctx.textAlign='center';ctx.textBaseline='top';
+  const stepX=pw/labels.length;
+  labels.forEach((lab,i)=>{
+    if(labels.length<=12 || i%Math.ceil(labels.length/12)===0){
+      ctx.fillStyle='#57534E';
+      ctx.fillText(String(lab).slice(0,8),padL+stepX*(i+0.5),padT+ph+8*devicePixelRatio);
+    }
+  });
+  if(kind==='bar'){
+    const groupW=stepX*0.7,barW=groupW/seriesNames.length;
+    series.forEach((s,si)=>{
+      ctx.fillStyle=COLORS[si%COLORS.length];
+      s.forEach((v,i)=>{
+        const x=padL+stepX*i+stepX*0.15+barW*si;
+        const h=ph*(v/max);
+        const y=padT+ph-h;
+        ctx.fillRect(x,y,barW-2,h);
+      });
+    });
+  } else {
+    ctx.lineWidth=2*devicePixelRatio;ctx.lineJoin='round';
+    series.forEach((s,si)=>{
+      ctx.strokeStyle=COLORS[si%COLORS.length];
+      ctx.beginPath();
+      s.forEach((v,i)=>{
+        const x=padL+stepX*(i+0.5);const y=padT+ph-ph*(v/max);
+        if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+      });
+      ctx.stroke();
+      ctx.fillStyle=COLORS[si%COLORS.length];
+      s.forEach((v,i)=>{
+        const x=padL+stepX*(i+0.5);const y=padT+ph-ph*(v/max);
+        ctx.beginPath();ctx.arc(x,y,3*devicePixelRatio,0,Math.PI*2);ctx.fill();
+      });
+    });
+  }
+  $('#legend').innerHTML=seriesNames.map((n,i)=>`<span style="display:inline-flex;align-items:center;gap:6px"><span style="width:10px;height:10px;background:${COLORS[i%COLORS.length]};border-radius:2px"></span>${n}</span>`).join('');
+}
+$('#csv').addEventListener('input',draw);
+$('#bar').onclick=()=>{kind='bar';$('#bar').setAttribute('aria-pressed','true');$('#line').setAttribute('aria-pressed','false');draw();};
+$('#line').onclick=()=>{kind='line';$('#line').setAttribute('aria-pressed','true');$('#bar').setAttribute('aria-pressed','false');draw();};
+$('#dl').onclick=()=>{const a=document.createElement('a');a.href=$('#chart').toDataURL('image/png');a.download='chart-'+Date.now()+'.png';a.click();};
+$('#sample').onclick=()=>{$('#csv').value='月,売上,目標\n1月,120,150\n2月,180,150\n3月,150,150\n4月,210,180\n5月,260,180\n6月,290,200';draw();};
+window.addEventListener('resize',draw);
+draw();
+
+</script>
+</body>
+</html>
